@@ -1,0 +1,76 @@
+# Three-node Raft cluster. node1 bootstraps the cluster; node2 and node3
+# join through node1's HTTP API (the binary retries until node1 is leader).
+#
+#   docker compose up --build
+#
+# Then talk to any node, e.g.:
+#   curl -X PUT localhost:8081/kv/greeting -d '{"value":"hello"}'
+#   curl localhost:8082/kv/greeting
+#   curl localhost:8080/cluster
+
+services:
+  node1:
+    build: .
+    container_name: kv-node1
+    command:
+      - -id=node1
+      - -bootstrap
+      - -raft-bind=0.0.0.0:7000
+      - -raft-addr=node1:7000
+      - -http-bind=0.0.0.0:8080
+      - -http-addr=node1:8080
+      - -grpc-bind=0.0.0.0:9090
+      - -grpc-addr=node1:9090
+      - -data-dir=/data
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    volumes:
+      - node1-data:/data
+
+  node2:
+    build: .
+    container_name: kv-node2
+    depends_on:
+      - node1
+    command:
+      - -id=node2
+      - -join=http://node1:8080
+      - -raft-bind=0.0.0.0:7000
+      - -raft-addr=node2:7000
+      - -http-bind=0.0.0.0:8080
+      - -http-addr=node2:8080
+      - -grpc-bind=0.0.0.0:9090
+      - -grpc-addr=node2:9090
+      - -data-dir=/data
+    ports:
+      - "8081:8080"
+      - "9091:9090"
+    volumes:
+      - node2-data:/data
+
+  node3:
+    build: .
+    container_name: kv-node3
+    depends_on:
+      - node1
+    command:
+      - -id=node3
+      - -join=http://node1:8080
+      - -raft-bind=0.0.0.0:7000
+      - -raft-addr=node3:7000
+      - -http-bind=0.0.0.0:8080
+      - -http-addr=node3:8080
+      - -grpc-bind=0.0.0.0:9090
+      - -grpc-addr=node3:9090
+      - -data-dir=/data
+    ports:
+      - "8082:8080"
+      - "9092:9090"
+    volumes:
+      - node3-data:/data
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:

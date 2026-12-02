@@ -1,0 +1,71 @@
+// KVStore is a fault-tolerant, Raft-replicated key-value store.
+//
+// All writes are replicated through the Raft log and acknowledged only after
+// they are committed by a quorum. Reads are served by the leader after it
+// verifies its leadership with a quorum heartbeat, which gives linearizable
+// read semantics. Requests sent to a follower are forwarded to the leader.
+syntax = "proto3";
+
+package kvstore.v1;
+
+option go_package = "github.com/pranith27/distributed-kv-store/api/kvpb";
+
+service KVStore {
+  // Put stores a value under a key. ttl_seconds > 0 makes the key expire
+  // that many seconds after the write is applied; 0 means no expiry.
+  rpc Put(PutRequest) returns (PutResponse);
+
+  // Get returns the value for a key, or found=false if the key is absent
+  // or expired.
+  rpc Get(GetRequest) returns (GetResponse);
+
+  // Delete removes a key. deleted reports whether the key existed.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+  // ClusterStatus reports the current leader and the known peers.
+  rpc ClusterStatus(ClusterStatusRequest) returns (ClusterStatusResponse);
+}
+
+message PutRequest {
+  string key = 1;
+  bytes value = 2;
+  int64 ttl_seconds = 3;
+}
+
+message PutResponse {
+  bool stored = 1;
+}
+
+message GetRequest {
+  string key = 1;
+}
+
+message GetResponse {
+  bool found = 1;
+  bytes value = 2;
+}
+
+message DeleteRequest {
+  string key = 1;
+}
+
+message DeleteResponse {
+  bool deleted = 1;
+}
+
+message ClusterStatusRequest {}
+
+message Peer {
+  string id = 1;
+  string raft_addr = 2;
+  string http_addr = 3;
+  string grpc_addr = 4;
+  bool is_leader = 5;
+}
+
+message ClusterStatusResponse {
+  // Raft state of the node that answered: "Leader", "Follower", or "Candidate".
+  string state = 1;
+  string leader_id = 2;
+  repeated Peer peers = 3;
+}
